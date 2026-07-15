@@ -1,0 +1,35 @@
+{
+  "meta": {
+    "base_currency": "HKD",
+    "last_updated": "2026-07-16T00:00:00",
+    "brokers": {
+      "futu": {
+        "account_id": "281756480413322119",
+        "base_currency": "HKD"
+      },
+      "citic": {
+        "base_currency": "CNY"
+      }
+    }
+  },
+  "cash": {
+    "HKD": 0,
+    "USD": 0,
+    "CNY": 0
+  },
+  "positions": [
+    {
+      "code": "00700",
+      "market": "HK",
+      "name": "腾讯控股",
+      "shares": 0,
+      "cost_per_share": 0,
+      "cost_currency": "HKD"
+    }
+  ],
+  "transactions": [],
+  "fx_rates": {
+    "USD_HKD": 7.8,
+    "CNY_HKD": 1.07
+  }
+}

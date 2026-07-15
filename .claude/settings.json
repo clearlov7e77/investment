@@ -1,0 +1,51 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(*)",
+      "Write(*)",
+      "Edit(*)",
+      "Bash(*)",
+      "WebFetch(*)",
+      "WebSearch",
+      "Skill(*)",
+      "Agent(*)",
+      "Workflow(*)",
+      "TaskCreate",
+      "TaskUpdate",
+      "TaskGet",
+      "TaskList",
+      "TaskOutput",
+      "TaskStop",
+      "CronCreate",
+      "CronDelete",
+      "CronList",
+      "Monitor",
+      "SendMessage",
+      "EnterPlanMode",
+      "ExitPlanMode",
+      "EnterWorktree",
+      "ExitWorktree",
+      "PushNotification",
+      "ScheduleWakeup",
+      "DesignSync",
+      "NotebookEdit"
+    ],
+    "deny": [
+      "Bash(sudo *)",
+      "Bash(rm -rf /*)",
+      "Bash(rm -rf ~/*)",
+      "Bash(rm -rf ./*)",
+      "Bash(* > /etc/*)",
+      "Bash(* >> /etc/*)",
+      "Bash(chmod 777 /*)",
+      "Bash(chown *)",
+      "Edit(//etc/**)",
+      "Edit(//root/**)",
+      "Write(//etc/**)",
+      "Write(//root/**)"
+    ],
+    "additionalDirectories": [
+      "/home/xiaoran/investment"
+    ]
+  }
+}

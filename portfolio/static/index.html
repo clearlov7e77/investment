@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>投资组合管理</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #f5f6fa;
+    --card: #ffffff;
+    --text: #2d3436;
+    --text-secondary: #636e72;
+    --border: #e0e0e0;
+    --up: #00b894;
+    --down: #e17055;
+    --accent: #3b66fb;
+    --accent-hover: #2d4fd6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1a1b23;
+      --card: #25262e;
+      --text: #e0e0e0;
+      --text-secondary: #9098a0;
+      --border: #363840;
+      --up: #00b894;
+      --down: #e17055;
+      --accent: #5b8af7;
+      --accent-hover: #7ba3ff;
+    }
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+  .container { max-width: 1200px; margin: 0 auto; padding: 24px 16px; }
+
+  header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+  header h1 { font-size: 1.5rem; font-weight: 700; }
+  header .subtitle { color: var(--text-secondary); font-size: 0.85rem; margin-top: 4px; }
+  .btn { padding: 8px 20px; border: none; border-radius: 8px; cursor: pointer; font-size: 0.9rem; font-weight: 500; transition: all .2s; }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+  .btn-outline:hover { border-color: var(--accent); color: var(--accent); }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }
+  .summary-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+  .summary-card .label { font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .summary-card .value { font-size: 1.6rem; font-weight: 700; }
+  .summary-card .value.up { color: var(--up); }
+  .summary-card .value.down { color: var(--down); }
+
+  .section { background: var(--card); border: 1px solid var(--border); border-radius: 12px; margin-bottom: 24px; overflow: hidden; }
+  .section-header { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+  .section-header h3 { font-size: 1rem; }
+
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 12px 16px; text-align: right; white-space: nowrap; }
+  th { font-size: 0.78rem; color: var(--text-secondary); font-weight: 500; background: var(--bg); border-bottom: 1px solid var(--border); }
+  th:first-child, td:first-child { text-align: left; }
+  td { font-size: 0.9rem; border-bottom: 1px solid var(--border); }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(59,102,251,0.04); }
+  .code { font-family: 'SF Mono', monospace; font-weight: 600; }
+  .name { color: var(--text-secondary); font-size: 0.82rem; margin-left: 6px; }
+  .pl-up { color: var(--up); }
+  .pl-down { color: var(--down); }
+
+  .chart-container { padding: 20px; max-height: 400px; }
+  .chart-container canvas { max-height: 360px; }
+
+  .empty-state { text-align: center; padding: 60px 20px; color: var(--text-secondary); }
+  .empty-state .icon { font-size: 3rem; margin-bottom: 12px; }
+  .error-toast { position: fixed; top: 20px; right: 20px; background: var(--down); color: #fff; padding: 12px 20px; border-radius: 8px; display: none; z-index: 100; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div>
+      <h1>📊 投资组合</h1>
+      <div class="subtitle">最后更新: <span id="lastUpdate">--</span></div>
+    </div>
+    <div style="display:flex;gap:8px;">
+      <button class="btn btn-outline" onclick="loadPortfolio()">🔄 刷新</button>
+      <button class="btn btn-primary" id="syncBtn" onclick="syncFromOpenD()">📡 同步 OpenD</button>
+    </div>
+  </header>
+
+  <!-- 概览卡片 -->
+  <div class="summary-grid" id="summaryGrid"></div>
+
+  <!-- 持仓列表 -->
+  <div class="section">
+    <div class="section-header">
+      <h3>持仓明细</h3>
+      <span style="font-size:0.82rem;color:var(--text-secondary);" id="posCount"></span>
+    </div>
+    <div style="overflow-x:auto;">
+      <table>
+        <thead>
+          <tr>
+            <th>代码</th>
+            <th>持仓数量</th>
+            <th>成本价</th>
+            <th>现价</th>
+            <th>市值</th>
+            <th>盈亏</th>
+            <th>盈亏比</th>
+          </tr>
+        </thead>
+        <tbody id="positionTable"></tbody>
+      </table>
+    </div>
+    <div class="empty-state" id="emptyState">
+      <div class="icon">📭</div>
+      <p>暂无持仓数据</p>
+      <p style="font-size:0.8rem;">点击"同步 OpenD"拉取数据，或手动编辑 data.json</p>
+    </div>
+  </div>
+
+  <!-- 配置饼图 -->
+  <div class="section">
+    <div class="section-header"><h3>资产配置</h3></div>
+    <div class="chart-container"><canvas id="allocationChart"></canvas></div>
+  </div>
+</div>
+
+<div class="error-toast" id="errorToast"></div>
+
+<script>
+const API = '/api/portfolio';
+
+function fmt(n, d=2) {
+  if (n == null || isNaN(n)) return '--';
+  return Number(n).toLocaleString('zh-CN', {minimumFractionDigits:d,maximumFractionDigits:d});
+}
+
+function fmtPct(n) {
+  if (n == null || isNaN(n)) return '--';
+  return (n>0?'+':'') + Number(n).toFixed(2) + '%';
+}
+
+function color(n) { return n >= 0 ? 'up' : 'down'; }
+
+async function loadPortfolio() {
+  try {
+    const resp = await fetch(API);
+    const data = await resp.json();
+    render(data);
+  } catch(e) {
+    showError('加载失败: ' + e.message);
+  }
+}
+
+function render(data) {
+  const s = data.summary || {};
+  const pos = data.positions || [];
+  document.getElementById('lastUpdate').textContent =
+    data.meta?.last_updated ? new Date(data.meta.last_updated).toLocaleString('zh-CN') : '--';
+
+  // 概览卡片
+  document.getElementById('summaryGrid').innerHTML = `
+    <div class="summary-card"><div class="label">总市值</div><div class="value">${fmt(s.total_market_val)}</div></div>
+    <div class="summary-card"><div class="label">总成本</div><div class="value">${fmt(s.total_cost)}</div></div>
+    <div class="summary-card"><div class="label">总盈亏</div><div class="value ${color(s.total_pl)}">${fmtPct(s.total_pl_ratio)}</div></div>
+    <div class="summary-card"><div class="label">持仓数量</div><div class="value">${s.position_count || 0}</div></div>
+  `;
+
+  // 持仓表
+  document.getElementById('posCount').textContent = `${pos.length} 只股票`;
+  if (pos.length === 0) {
+    document.getElementById('positionTable').innerHTML = '';
+    document.getElementById('emptyState').style.display = 'block';
+  } else {
+    document.getElementById('emptyState').style.display = 'none';
+    document.getElementById('positionTable').innerHTML = pos.map(p => {
+      const mv = p.market_val || (p.shares * (p.current_price || p.cost_price));
+      const cost = p.shares * (p.cost_price || p.cost_per_share || 0);
+      const pl = mv - cost;
+      const plRatio = cost ? (pl / cost * 100) : 0;
+      return `<tr>
+        <td><span class="code">${p.code||'--'}</span><span class="name">${p.name||''}</span></td>
+        <td>${fmt(p.shares,0)}</td>
+        <td>${fmt(p.cost_price||p.cost_per_share)}</td>
+        <td>${fmt(p.current_price,'--')}</td>
+        <td>${fmt(mv)}</td>
+        <td class="pl-${color(pl)}">${fmt(pl)}</td>
+        <td class="pl-${color(plRatio)}">${fmtPct(plRatio)}</td>
+      </tr>`;
+    }).join('');
+  }
+
+  // 配置饼图
+  drawChart(pos);
+}
+
+let chartInstance = null;
+function drawChart(pos) {
+  const ctx = document.getElementById('allocationChart').getContext('2d');
+  if (chartInstance) chartInstance.destroy();
+  if (pos.length === 0) return;
+
+  const labels = pos.map(p => p.code + ' ' + p.name);
+  const values = pos.map(p => p.market_val || (p.shares * (p.cost_price||p.cost_per_share||0)));
+
+  chartInstance = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels,
+      datasets: [{
+        data: values,
+        backgroundColor: ['#3b66fb','#00b894','#fdcb6e','#e17055','#a29bfe','#2d3436','#fd79a8','#74b9ff'],
+        borderColor: 'var(--card)',
+        borderWidth: 2,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: true,
+      plugins: {
+        legend: { position: 'right', labels: { color: getComputedStyle(document.body).getPropertyValue('--text'), padding: 16, font: {size:12} } }
+      }
+    }
+  });
+}
+
+async function syncFromOpenD() {
+  const btn = document.getElementById('syncBtn');
+  btn.disabled = true;
+  btn.textContent = '⏳ 同步中...';
+  try {
+    const resp = await fetch('/api/refresh', {method:'POST'});
+    const result = await resp.json();
+    if (result.status === 'ok') {
+      render(result.data);
+    } else {
+      showError('同步失败: ' + result.message);
+    }
+  } catch(e) {
+    showError('连接 OpenD 失败: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '📡 同步 OpenD';
+  }
+}
+
+function showError(msg) {
+  const t = document.getElementById('errorToast');
+  t.textContent = msg;
+  t.style.display = 'block';
+  setTimeout(() => t.style.display = 'none', 4000);
+}
+
+// 主题变化时重绘图表
+new MutationObserver(() => { loadPortfolio(); }).observe(document.documentElement, {attributes:true,attributeFilter:['style']});
+
+loadPortfolio();
+</script>
+</body>
+</html>
